@@ -36,14 +36,23 @@ jobs:
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           cd "$work"
-          jwt="$(curl --silent --show-error --fail --max-time 10 --get \
+          : "${ACTIONS_ID_TOKEN_REQUEST_URL:?OIDC URL missing}"
+          : "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:?OIDC credential missing}"
+          oidc_code="$(curl --silent --show-error --max-time 10 --get \
             --data-urlencode "audience=$origin" \
             --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er '.value | strings | select(length > 0 and length < 8100)')"
+            --output oidc.json --write-out '%{http_code}' "$ACTIONS_ID_TOKEN_REQUEST_URL")"
+          echo "GitHub OIDC issuance: HTTP $oidc_code"
+          test "$oidc_code" = 200
+          jwt="$(jq -er '.value | strings | select(length > 0 and length < 8100)' oidc.json)"
+          rm oidc.json
           printf '::add-mask::%s\n' "$jwt"
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
-            curl --silent --show-error --fail --max-time 12 --header "Authorization: Bearer $jwt" "$origin/v1/probe" |
-              jq -e '.ready == true' >/dev/null
+            probe_code="$(curl --silent --show-error --max-time 12 --header "Authorization: Bearer $jwt" \
+              --output probe.json --write-out '%{http_code}' "$origin/v1/probe")"
+            echo "Cloudflare relay response: HTTP $probe_code"
+            test "$probe_code" = 200
+            jq -e '.ready == true' probe.json >/dev/null
             echo 'Authenticated inbox check passed. No content writes attempted.'
             exit 0
           fi
