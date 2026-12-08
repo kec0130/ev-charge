@@ -1,0 +1,58 @@
+name: EV blog one-article publication pilot
+
+on:
+  push:
+    branches: [evg/publisher-pilot-20261208]
+
+permissions: {}
+
+concurrency:
+  group: evg-publisher-pilot
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'kec0130/ev-charge' && github.actor == 'Jungminchae' && github.ref == 'refs/heads/evg/publisher-pilot-20261208'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish exactly the pre-validated article from the pilot ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote=https://github.com/kec0130/ev-charge.git
+          base=8174bda1e5da538979be4b5bd263c18080213b07
+          tree=6c9cca1c83291ca834b3f8edf77de458823b2125
+          slug=ev-fast-charging-cable-liquid-cooling
+          test "$(TZ=Asia/Seoul date -I)" = 2026-12-08
+          test "$GITHUB_REPOSITORY" = kec0130/ev-charge
+          test "$GITHUB_REF" = refs/heads/evg/publisher-pilot-20261208
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          git init -q "$work"
+          cd "$work"
+          git remote add origin "$remote"
+          git -c credential.interactive=never fetch --quiet --no-tags --depth=1 origin refs/heads/main refs/heads/evg/publisher-pilot-20261208
+          observed="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          test "$observed" = "$base"
+          git checkout --quiet --detach "$base"
+          prefix="public/images/blog/$slug"
+          paths=("posts/$slug.mdx" "$prefix/01.jpg" "$prefix/charger.jpg" "$prefix/connector.jpg" "$prefix/crosscut.jpg")
+          git restore --source="$GITHUB_SHA" --staged --worktree -- "${paths[@]}"
+          git diff --cached --check
+          test "$(git write-tree)" = "$tree"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'content: publish liquid-cooled EV charging cable guide'
+          test "$(git rev-parse HEAD^)" = "$base"
+          test "$(git rev-parse HEAD^{tree})" = "$tree"
+          authorization="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          printf '::add-mask::%s\n' "$authorization"
+          GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0=http.https://github.com/kec0130/ev-charge.git.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $authorization" \
+            git push origin HEAD:refs/heads/main
+          test "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)"
