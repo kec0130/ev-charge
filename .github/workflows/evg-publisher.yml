@@ -1,0 +1,167 @@
+name: 전기차G 예약 발행
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: evg-production-editorial-publisher
+  cancel-in-progress: false
+
+jobs:
+  publisher:
+    if: github.repository == 'kec0130/ev-charge' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - name: Verify the private inbox or publish a qualified scheduled candidate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_CRON: ${{ github.event.schedule }}
+          PUSH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin=https://evg-editorial-inbox.zerolane.workers.dev
+          remote=https://github.com/kec0130/ev-charge.git
+          test "$GITHUB_REPOSITORY" = kec0130/ev-charge
+          test "$GITHUB_REF" = refs/heads/main
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          jwt="$(curl --silent --show-error --fail --max-time 10 --get \
+            --data-urlencode "audience=$origin" \
+            --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er '.value | strings | select(length > 0 and length < 8100)')"
+          printf '::add-mask::%s\n' "$jwt"
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            curl --silent --show-error --fail --max-time 12 --header "Authorization: Bearer $jwt" "$origin/v1/probe" |
+              jq -e '.ready == true' >/dev/null
+            echo 'Authenticated inbox check passed. No content writes attempted.'
+            exit 0
+          fi
+          [[ "$EVENT_NAME" == schedule ]]
+          case "$EVENT_CRON" in
+            '0 0 * * *') export EV_HOUR=09 ;;
+            '0 12 * * *') export EV_HOUR=21 ;;
+            *) echo 'Unexpected schedule'; exit 2 ;;
+          esac
+          export EV_DAY="$(TZ=Asia/Seoul date +%F)"
+          for attempt in 1 2 3; do
+            code="$(curl --max-filesize 7340032 --silent --show-error --max-time 15 \
+              --output payload.json --write-out '%{http_code}' --header "Authorization: Bearer $jwt" "$origin/v1/slot/$EV_DAY/$EV_HOUR")"
+            case "$code" in
+              200) break ;;
+              404)
+                jq -e '.error == "no_candidate"' payload.json >/dev/null
+                if (( attempt == 3 )); then echo 'No validated candidate for this slot'; exit 0; fi ;;
+              409)
+                jq -e '.error == "slot_closed"' payload.json >/dev/null
+                echo 'The authorized slot is closed'; exit 0 ;;
+              503)
+                if (( attempt == 3 )); then echo 'Inbox did not deliver a complete candidate'; exit 2; fi ;;
+              *) echo "Inbox returned HTTP $code"; exit 2 ;;
+            esac
+            sleep 65
+          done
+          unset jwt ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          export EV_BASE="$(git ls-remote --exit-code "$remote" refs/heads/main | cut -f1)"
+          [[ "$EV_BASE" =~ ^[0-9a-f]{40}$ ]]
+          git init -q checkout
+          git -C checkout remote add origin "$remote"
+          git -C checkout fetch --quiet --no-tags --depth=1 origin refs/heads/main
+          git -C checkout checkout --quiet --detach "$EV_BASE"
+          verify_status=0
+          python3 - <<'PY' || verify_status=$?
+          import base64, hashlib, json, os, re, subprocess, sys
+          from pathlib import Path
+
+          def check(ok, reason):
+              if not ok:
+                  sys.exit(reason)
+
+          def unique_map(items):
+              out = {}
+              for k, v in items:
+                  check(k not in out, "Duplicate JSON key")
+                  out[k] = v
+              return out
+
+          candidate = json.loads(Path("payload.json").read_bytes(), object_pairs_hook=unique_map)
+          check(type(candidate) is dict and set(candidate) == {"schema", "slot", "base", "slug", "files"}
+                and candidate["schema"] == 1, "Invalid payload contract")
+          check(candidate["slot"] == os.environ["EV_DAY"] + "/" + os.environ["EV_HOUR"], "Slot mismatch")
+          check(re.fullmatch(r"[0-9a-f]{40}", candidate["base"] or "") is not None, "Invalid baseline")
+          root = Path("checkout").resolve()
+          slug = candidate["slug"]
+          check(type(slug) is str and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+){1,14}", slug)
+                and len(slug) <= 105, "Invalid slug")
+          mdx = "posts/" + slug + ".mdx"
+          prefix = "public/images/blog/" + slug + "/"
+          if (root / mdx).exists():
+              print("Slug already exists; no duplicate publication"); sys.exit(10)
+          if candidate["base"] != os.environ["EV_BASE"]:
+              print("Baseline changed after validation; no publication"); sys.exit(11)
+          check(not (root / prefix).exists(), "Image directory exists")
+          files = candidate["files"]
+          check(type(files) is dict and 5 <= len(files) <= 10 and mdx in files and prefix + "01.jpg" in files,
+                "Expected one MDX, a cover and at least three body pictures")
+          raw = {}
+          for name, item in files.items():
+              check(name == mdx or (name.startswith(prefix) and
+                    re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}\.jpg", name[len(prefix):])), "File outside allowlist")
+              check(type(item) is dict and set(item) == {"base64","sha256"}, "Invalid file entry")
+              value = base64.b64decode(item["base64"], validate=True)
+              check(0 < len(value) <= (45000 if name == mdx else 1250000), "File size out of bounds")
+              check(hashlib.sha256(value).hexdigest() == item["sha256"], "File hash mismatch")
+              if name != mdx:
+                  check(value[:2] == bytes.fromhex("ffd8") and value[-2:] == bytes.fromhex("ffd9"), "Invalid JPEG")
+              raw[name] = value
+          check(sum(map(len,raw.values())) <= 4900000, "Candidate too large")
+          text = raw[mdx].decode("utf-8", errors="strict")
+          rows = text.splitlines()
+          check(len(rows) >= 8 and rows[0] == rows[5] == "---", "Invalid frontmatter")
+          fm = {}
+          for row in rows[1:5]:
+              key, separator, val = row.partition(": ")
+              check(separator and key in {"title","description","keywords","created_at"} and key not in fm, "Unexpected frontmatter")
+              fm[key] = json.loads(val)
+              check(type(fm[key]) is str and fm[key].strip(), "Invalid frontmatter value")
+          check(fm["created_at"] == os.environ["EV_DAY"], "Incorrect article date")
+          body = "\n".join(rows[6:])
+          check(not re.search(r"[<>{}]|^\s*(?:import|export)\s",body,re.M), "Executable MDX or markup is not allowed")
+          for link in re.findall(r"\]\(([^ ]+)\)",body):
+              check(link.startswith(("https://","/","#")) and not link.startswith("//"), "Unsupported link scheme")
+          image_refs = {"public"+u for u in re.findall(r"!\[[^\r\n]*?\]\(([^()\s]+)\)",body)}
+          check(image_refs == set(raw)-{mdx,prefix+"01.jpg"}, "Body images do not match approved files")
+          for name, value in raw.items():
+              path = root / name
+              check(path.resolve().is_relative_to(root) and not path.exists() and not path.is_symlink(), "Destination path conflict")
+              path.parent.mkdir(parents=True, exist_ok=True)
+              with path.open("xb") as f:
+                  f.write(value)
+          subprocess.run(["git","-C",str(root),"add","--",*sorted(raw)],check=True)
+          staged = subprocess.check_output(["git","-C",str(root),"diff","--cached","--name-status"],text=True)
+          check(set(staged.splitlines()) == {"A\t"+p for p in raw}, "Unexpected staged change")
+          PY
+          if (( verify_status == 10 || verify_status == 11 )); then exit 0; fi
+          if (( verify_status != 0 )); then exit "$verify_status"; fi
+          cd checkout
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "content: publish verified EV blog article"
+          test "$(git rev-parse HEAD^)" = "$EV_BASE"
+          test "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" = "$EV_BASE"
+          encoded="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)"
+          printf '::add-mask::%s\n' "$encoded"
+          GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0=http.https://github.com/kec0130/ev-charge.git.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $encoded" \
+            git push origin HEAD:refs/heads/main
+          test "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)"
