@@ -47,6 +47,7 @@ jobs:
           jwt="$(jq -er '.value | strings | select(length > 0 and length < 8100)' oidc.json)"
           rm oidc.json
           printf '::add-mask::%s\n' "$jwt"
+          printf '%s' "$jwt" | cut -d. -f2 | python3 -c 'import sys,base64,json,time;s=sys.stdin.read().strip();s+="="*(-len(s)%4);c=json.loads(base64.urlsafe_b64decode(s));print("OIDC claims (diagnostic):",json.dumps({k:c.get(k) for k in ("iss","aud","sub","ref","event_name","job_workflow_ref","runner_environment","iat","exp","run_attempt")}),"now",int(time.time()))' || true
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
             probe_code="$(curl --silent --show-error --max-time 12 --header "Authorization: Bearer $jwt" \
               --output probe.json --write-out '%{http_code}' "$origin/v1/probe")"
@@ -76,7 +77,7 @@ jobs:
                 echo 'The authorized slot is closed'; exit 0 ;;
               503)
                 if (( attempt == 3 )); then echo 'Inbox did not deliver a complete candidate'; exit 2; fi ;;
-              *) echo "Inbox returned HTTP $code"; exit 2 ;;
+              *) echo "Inbox returned HTTP $code"; jq -c '{error: (.error | strings | .[0:60])}' payload.json 2>/dev/null || true; exit 2 ;;
             esac
             sleep 65
           done
