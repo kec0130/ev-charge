@@ -2,8 +2,8 @@ name: 전기차G 예약 발행
 
 on:
   schedule:
-    - cron: "0 0 * * *"
-    - cron: "0 12 * * *"
+    - cron: "7 0 * * *"
+    - cron: "7 12 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -58,8 +58,8 @@ jobs:
           fi
           [[ "$EVENT_NAME" == schedule ]]
           case "$EVENT_CRON" in
-            '0 0 * * *') export EV_HOUR=09 ;;
-            '0 12 * * *') export EV_HOUR=21 ;;
+            '7 0 * * *') export EV_HOUR=09 ;;
+            '7 12 * * *') export EV_HOUR=21 ;;
             *) echo 'Unexpected schedule'; exit 2 ;;
           esac
           export EV_DAY="$(TZ=Asia/Seoul date +%F)"
