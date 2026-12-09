@@ -18,7 +18,6 @@ export default function UsedCarModelPage({
         keywords={page.keywords}
         url={`/used-cars/model/${page.slug}`}
         image={page.image || undefined}
-        robots={page.indexable ? undefined : 'noindex, follow'}
       />
       <ModelDetail page={page} />
       <AdPanel />

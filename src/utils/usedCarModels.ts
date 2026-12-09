@@ -1,6 +1,6 @@
 import {
-  COLLECTION_GAP,
-  MIN_INDEXABLE_MONTHS,
+  HUB_SERIES_START,
+  MIN_TREND_MONTHS,
   USED_CAR_MODELS,
   type UsedCarBrandGroup,
   type UsedCarModel,
@@ -37,7 +37,7 @@ export type ModelPageContent = {
   title: string;
   description: string;
   keywords: string;
-  indexable: boolean;
+  showTrend: boolean;
   monthCount: number;
   latestMonth: string;
   latestMonthLabel: string;
@@ -45,7 +45,6 @@ export type ModelPageContent = {
   recordedOnLabel: string;
   latestPoints: ModelPoint[];
   points: ModelPoint[];
-  gapNote: string;
   namingNote: string;
   checklist: string[];
   relatedPosts: RelatedPost[];
@@ -57,7 +56,7 @@ export type ModelPageContent = {
 export type ModelSummary = {
   slug: string;
   heading: string;
-  indexable: boolean;
+  showTrend: boolean;
   monthCount: number;
   latestMonth: string;
   latestMonthLabel: string;
@@ -166,7 +165,7 @@ function collectPoints(model: UsedCarModel, rows: UsedCarPriceRow[]) {
     if (!keys.has(normalizeUsedCarName(row.name))) continue;
     const month = recordedMonth(row.created_at);
     const recordedOn = recordedDay(row.created_at);
-    if (!month || !recordedOn) continue;
+    if (!month || !recordedOn || recordedOn < HUB_SERIES_START) continue;
     if (!Number.isFinite(row.min_price) || !Number.isFinite(row.max_price)) continue;
 
     const id = `${month}\0${row.name}`;
@@ -206,18 +205,6 @@ function collectPoints(model: UsedCarModel, rows: UsedCarPriceRow[]) {
   });
 }
 
-function gapNoteFor(months: string[]) {
-  const beforeGap = months.some((month) => month < COLLECTION_GAP.start);
-  const afterGap = months.some((month) => month > COLLECTION_GAP.end);
-  if (beforeGap && afterGap) {
-    return '2024년 6월부터 2026년 10월까지는 이 사이트가 가격을 수집하지 않았습니다. 표에 달이 빠져 있는 것은 그 달의 가격이 0원이라는 뜻이 아니라 조사 공백입니다.';
-  }
-  if (!beforeGap && afterGap) {
-    return '이 차종은 최근 조사부터 기록에 있습니다. 2023년 9월부터 2024년 5월 자료에는 없고, 2024년 6월부터 2026년 10월까지는 수집하지 않았습니다. 비어 있는 달은 가격이 0원이라는 뜻이 아닙니다.';
-  }
-  return '이 차종의 기록은 2024년 5월 이전뿐입니다. 2024년 6월부터 2026년 10월까지는 수집하지 않았고, 그 이후 조사에는 이 이름이 없습니다. 비어 있는 달은 가격이 0원이라는 뜻이 아닙니다.';
-}
-
 function namingNoteFor(model: UsedCarModel, points: ModelPoint[]) {
   if (model.namingNote) return model.namingNote;
   const names: string[] = [];
@@ -248,7 +235,7 @@ export function buildModelPage(
     (latest, point) => (point.recordedOn > latest ? point.recordedOn : latest),
     latestPoints[0].recordedOn,
   );
-  const indexable = months.length >= MIN_INDEXABLE_MONTHS;
+  const showTrend = months.length >= MIN_TREND_MONTHS;
   const origin = siteOrigin(baseUrl);
   const pageUrl = `${origin}/used-cars/model/${model.slug}`;
   const rangeText = latestPoints
@@ -279,7 +266,7 @@ export function buildModelPage(
     title: `${model.heading} 중고 시세 · 가격 추이 (${latestMonth} 기준)`,
     description,
     keywords: keywords.join(', '),
-    indexable,
+    showTrend,
     monthCount: months.length,
     latestMonth,
     latestMonthLabel: formatMonthLabel(latestMonth),
@@ -287,7 +274,6 @@ export function buildModelPage(
     recordedOnLabel: formatRecordedDate(recordedOn),
     latestPoints: publishedLatest,
     points: publishedPoints,
-    gapNote: gapNoteFor(months),
     namingNote: namingNoteFor(model, points),
     checklist: checklistFor(model.group),
     relatedPosts: model.relatedSlugs.flatMap((slug) => {
@@ -313,12 +299,12 @@ export function buildModelPage(
       '@context': 'https://schema.org',
       '@type': 'Dataset',
       name: `${model.heading} 중고 매물 호가 범위`,
-      description: `${description} ${gapNoteFor(months)}`,
+      description,
       url: pageUrl,
       inLanguage: 'ko',
       keywords,
       creator: { '@type': 'Organization', name: '전기차G', url: origin },
-      temporalCoverage: `${months[0]}/${latestMonth}`,
+      temporalCoverage: months.length === 1 ? months[0] : `${months[0]}/${latestMonth}`,
       dateModified: recordedOn,
       isAccessibleForFree: true,
       spatialCoverage: { '@type': 'Place', name: '대한민국' },
@@ -335,7 +321,7 @@ export function buildModelSummaries(rows: UsedCarPriceRow[]) {
     const summary: ModelSummary = {
       slug: page.slug,
       heading: page.heading,
-      indexable: page.indexable,
+      showTrend: page.showTrend,
       monthCount: new Set(page.points.map((point) => point.month)).size,
       latestMonth: page.latestMonth,
       latestMonthLabel: page.latestMonthLabel,
@@ -377,12 +363,11 @@ export function usedCarSitemapEntries(rows: UsedCarPriceRow[]): SitemapEntry[] {
   const models = USED_CAR_MODELS.flatMap((model) => {
     const points = collectPoints(model, rows);
     if (!points.length) return [];
-    const months = new Set(points.map((point) => point.month));
     const lastmod = points.reduce(
       (latest, point) => (point.recordedOn > latest ? point.recordedOn : latest),
       points[0].recordedOn,
     );
-    return [{ slug: model.slug, indexable: months.size >= MIN_INDEXABLE_MONTHS, lastmod }];
+    return [{ slug: model.slug, lastmod }];
   });
 
   if (models.length) {
@@ -394,7 +379,6 @@ export function usedCarSitemapEntries(rows: UsedCarPriceRow[]): SitemapEntry[] {
   }
 
   for (const model of models) {
-    if (!model.indexable) continue;
     entries.push({ loc: `/used-cars/model/${model.slug}`, lastmod: model.lastmod });
   }
   return entries;

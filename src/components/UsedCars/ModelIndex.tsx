@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Icon from '../Common/Icon';
 import { formatMonthLabel, type ModelSummary } from '@/utils/usedCarModels';
 
 export default function ModelIndex({
@@ -21,13 +20,6 @@ export default function ModelIndex({
         검색이 많은 차종의 월별 호가 범위입니다. 연식·주행거리·트림을 맞춘 실거래가가 아니라, 조사
         당시 온라인 매물의 최저·최고 가격입니다.
       </p>
-      <div className='price-notice'>
-        <Icon name='info' size={19} />
-        <p>
-          2024년 6월부터 2026년 10월까지는 가격을 수집하지 않았습니다. 그 구간이 비어 있는 것은
-          가격이 0원이라는 뜻이 아닙니다.
-        </p>
-      </div>
       <h2 className='section-heading'>차종 {models.length}개</h2>
       <ul className='model-index'>
         {models.map((model) => (
@@ -38,9 +30,6 @@ export default function ModelIndex({
                 최근 {model.latestMonthLabel} · {model.latestPriceLabel} · 조사 {model.monthCount}
                 개월 · 기록일 {model.recordedOnLabel}
               </p>
-              {!model.indexable && (
-                <p>조사 월이 2개월 미만이라 이 페이지는 검색 색인에서 제외되어 있습니다.</p>
-              )}
             </Link>
           </li>
         ))}

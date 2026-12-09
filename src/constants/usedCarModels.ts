@@ -1,13 +1,10 @@
 export const USED_CAR_REVALIDATE_SECONDS = 60 * 60;
 
-/** A price trend needs more than one survey month before it is worth indexing. */
-export const MIN_INDEXABLE_MONTHS = 2;
+/** Hub pages use this survey onward. Earlier batches stay on the monthly pages only. */
+export const HUB_SERIES_START = '2026-11-01';
 
-/** Months with no collection. Not a price of zero. */
-export const COLLECTION_GAP = {
-  start: '2024-06',
-  end: '2026-10',
-} as const;
+/** A month-by-month trend is shown once this many survey months exist from HUB_SERIES_START. */
+export const MIN_TREND_MONTHS = 2;
 
 export type UsedCarBrandGroup = 'hyundai' | 'kia' | 'genesis' | 'tesla' | 'chevrolet';
 

@@ -60,12 +60,6 @@ export default function ModelDetail({ page }: { page: ModelPageContent }) {
           최저·최고이며 실거래가가 아닙니다.
         </p>
       </div>
-      {!page.indexable && (
-        <p className='car-footnote'>
-          조사 월이 {page.monthCount}개월뿐이라 이 페이지는 검색 색인에서 제외되어 있습니다. 기록
-          자체는 아래에서 볼 수 있습니다.
-        </p>
-      )}
       {page.image && (
         <figure className='model-photo'>
           <Image src={page.image} alt='' width={320} height={200} />
@@ -86,42 +80,43 @@ export default function ModelDetail({ page }: { page: ModelPageContent }) {
           {page.latestMonthLabel} 전체 차종 기록
         </Link>
       </p>
-      <section className='price-trend'>
-        <h2 className='section-heading'>월별 가격 추이</h2>
-        <p className='trend-note'>{page.gapNote}</p>
-        <PriceChart page={page} />
-        <div className='price-table-wrap'>
-          <table className='price-table'>
-            <caption>{page.heading} 월별 조사 호가</caption>
-            <thead>
-              <tr>
-                <th scope='col'>조사월</th>
-                <th scope='col'>조사명</th>
-                <th scope='col'>기록일</th>
-                <th scope='col'>최저 호가</th>
-                <th scope='col'>최고 호가</th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.points.map((point) => (
-                <tr key={`${point.month}-${point.sourceName}`}>
-                  <th scope='row'>
-                    <Link href={`/used-cars/${point.month}`}>{point.monthLabel}</Link>
-                  </th>
-                  <td>{point.sourceName}</td>
-                  <td>{point.recordedOnLabel}</td>
-                  <td>{point.minPrice.toLocaleString('ko-KR')}만 원</td>
-                  <td>{point.maxPrice.toLocaleString('ko-KR')}만 원</td>
+      {page.showTrend && (
+        <section className='price-trend'>
+          <h2 className='section-heading'>월별 가격 추이</h2>
+          <PriceChart page={page} />
+          <div className='price-table-wrap'>
+            <table className='price-table'>
+              <caption>{page.heading} 월별 조사 호가</caption>
+              <thead>
+                <tr>
+                  <th scope='col'>조사월</th>
+                  <th scope='col'>조사명</th>
+                  <th scope='col'>기록일</th>
+                  <th scope='col'>최저 호가</th>
+                  <th scope='col'>최고 호가</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className='car-footnote'>
-          금액 단위는 만 원입니다. 각 행은 그달 온라인 매물에서 본 최저·최고 호가이고, 연식과
-          주행거리를 통제한 실거래 통계가 아닙니다.
-        </p>
-      </section>
+              </thead>
+              <tbody>
+                {page.points.map((point) => (
+                  <tr key={`${point.month}-${point.sourceName}`}>
+                    <th scope='row'>
+                      <Link href={`/used-cars/${point.month}`}>{point.monthLabel}</Link>
+                    </th>
+                    <td>{point.sourceName}</td>
+                    <td>{point.recordedOnLabel}</td>
+                    <td>{point.minPrice.toLocaleString('ko-KR')}만 원</td>
+                    <td>{point.maxPrice.toLocaleString('ko-KR')}만 원</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className='car-footnote'>
+            금액 단위는 만 원입니다. 각 행은 그달 온라인 매물에서 본 최저·최고 호가이고, 연식과
+            주행거리를 통제한 실거래 통계가 아닙니다.
+          </p>
+        </section>
+      )}
       <section className='buy-checklist'>
         <h2 className='section-heading'>사기 전에 확인할 것</h2>
         <ol>
