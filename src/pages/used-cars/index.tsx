@@ -1,4 +1,5 @@
 import type { GetServerSideProps } from 'next';
+import { USED_CAR_REVALIDATE_SECONDS } from '@/constants/usedCarModels';
 import Metadata from '@/components/Common/Metadata';
 import { getUsedCarMonths } from '@/services/usedCars';
 
@@ -12,7 +13,13 @@ export default function UsedCarsIndex() {
   );
 }
 
-export const getServerSideProps: GetServerSideProps = async () => {
+export const getServerSideProps: GetServerSideProps = async ({ res }) => {
+  // This Next.js version cannot prerender a getStaticProps redirect. Cache the
+  // redirect itself so a new survey month shows up within an hour.
+  res.setHeader(
+    'Cache-Control',
+    `public, s-maxage=${USED_CAR_REVALIDATE_SECONDS}, stale-while-revalidate=86400`,
+  );
   const [latestMonth] = await getUsedCarMonths();
   if (!latestMonth) return { props: {} };
 

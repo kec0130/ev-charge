@@ -740,14 +740,41 @@ svg {
   padding: 0;
 }
 .car-card {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  min-height: 150px;
+  min-width: 0;
+}
+.car-card-link {
   display: flex;
   align-items: center;
   gap: 22px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
   padding: 16px;
   min-height: 150px;
   min-width: 0;
+  height: 100%;
+}
+a.car-card-link:hover {
+  background: #f4faf6;
+}
+a.car-card-link:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.car-card-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+}
+.text-link {
+  color: var(--green);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .car-image {
   width: 170px;
@@ -822,6 +849,181 @@ svg {
   color: var(--green);
   font-size: 14px;
   font-weight: 600;
+}
+.model-photo {
+  width: 220px;
+  height: 140px;
+  margin: 18px 0 8px;
+  background: #f6f8f6;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.model-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.model-ranges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.model-range {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 16px 18px;
+}
+.model-range p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.trend-note {
+  color: #24312c;
+  font-size: 15px;
+  line-height: 1.75;
+  margin: -6px 0 16px;
+}
+.price-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.price-chart-row {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.price-chart-label {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.price-chart-label small {
+  display: block;
+  font-size: 11px;
+}
+.price-chart-track {
+  position: relative;
+  height: 14px;
+  background: #f3f6f4;
+  border-radius: 99px;
+}
+.price-chart-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #8dceb0;
+  border-radius: 99px;
+  min-width: 4px;
+}
+.price-table-wrap {
+  overflow-x: auto;
+  margin: 0 0 8px;
+}
+.price-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.price-table caption {
+  caption-side: bottom;
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+  padding-top: 8px;
+}
+.price-table th,
+.price-table td {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.price-table th {
+  background: #f4f8f5;
+  font-weight: 700;
+}
+.price-table a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.buy-checklist ol {
+  margin: 0;
+  padding-left: 1.2em;
+  line-height: 1.75;
+}
+.buy-checklist li + li {
+  margin-top: 8px;
+}
+.related-guides ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.related-guides a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 650;
+}
+.related-guides a:hover {
+  color: var(--green);
+}
+.model-more {
+  margin: 22px 0 8px;
+}
+.model-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.model-index a {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 16px 18px;
+}
+.model-index a:hover {
+  background: #f7fbf8;
+  border-color: #b7d8c6;
+}
+.model-index h2 {
+  font-size: 20px;
+  font-weight: 750;
+}
+.model-index p {
+  color: var(--muted);
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.month-archive-section {
+  margin-top: 32px;
+}
+.month-archive {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.month-archive a {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.month-archive a:hover {
+  border-color: var(--green);
+  color: var(--green);
 }
 .map-workspace {
   display: flex;
@@ -1239,7 +1441,7 @@ svg {
     width: 130px;
     height: 105px;
   }
-  .car-card {
+  .car-card-link {
     gap: 15px;
   }
   .car-price {
@@ -1511,10 +1713,13 @@ svg {
     grid-template-columns: 1fr;
     gap: 12px;
   }
-  .car-card {
+  .car-card,
+  .car-card-link {
+    min-height: 118px;
+  }
+  .car-card-link {
     padding: 11px;
     gap: 16px;
-    min-height: 118px;
   }
   .car-image {
     width: 112px;
@@ -1532,6 +1737,17 @@ svg {
   }
   .car-footnote {
     font-size: 12px;
+  }
+  .price-chart-row {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+  .price-table th,
+  .price-table td {
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  .model-index h2 {
+    font-size: 18px;
   }
   .purchase-guide {
     padding: 18px;
@@ -1854,8 +2070,16 @@ svg {
   .car-image {
     width: 90px;
   }
-  .car-card {
+  .car-card-link {
     gap: 12px;
+  }
+  .price-chart-row {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .price-table th,
+  .price-table td {
+    padding: 9px 11px;
+    font-size: 12px;
   }
   .car-price {
     font-size: 17px;

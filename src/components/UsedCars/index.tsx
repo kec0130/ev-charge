@@ -34,7 +34,12 @@ export default function UsedCars({
   return (
     <>
       <h1 className='page-title'>중고 전기차 시세</h1>
-      <p className='page-description'>차종별 가격 범위를 한눈에 비교해보세요.</p>
+      <p className='page-description'>
+        차종별 가격 범위를 한눈에 비교해보세요.{' '}
+        <Link href='/used-cars/model' className='text-link'>
+          차종별 가격 추이
+        </Link>
+      </p>
       <div className='price-notice'>
         <Icon name='info' size={19} />
         <p>{month.replace('-', '년 ')}월 조사 자료 · 현재 시세와 다를 수 있습니다</p>

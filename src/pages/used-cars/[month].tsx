@@ -1,11 +1,12 @@
-import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
+import type { GetStaticPaths, GetStaticProps, InferGetStaticPropsType } from 'next';
 
+import { USED_CAR_REVALIDATE_SECONDS } from '@/constants/usedCarModels';
 import { getUsedCarMonths, getUsedCarsByMonth } from '@/services/usedCars';
 import { getUsedCarMonthRange } from '@/utils/usedCars';
 import UsedCars from '@/components/UsedCars';
 import Metadata from '@/components/Common/Metadata';
 
-const Page = ({ usedCars, month, months }: InferGetServerSidePropsType<typeof getServerSideProps>) => {
+const Page = ({ usedCars, month, months }: InferGetStaticPropsType<typeof getStaticProps>) => {
   return (
     <>
       <Metadata
@@ -21,14 +22,22 @@ const Page = ({ usedCars, month, months }: InferGetServerSidePropsType<typeof ge
 
 export default Page;
 
-export const getServerSideProps = (async ({ params }) => {
+export const getStaticPaths: GetStaticPaths = async () => {
+  const months = await getUsedCarMonths();
+  return {
+    paths: months.map((month) => ({ params: { month } })),
+    fallback: 'blocking',
+  };
+};
+
+export const getStaticProps: GetStaticProps = async ({ params }) => {
   const month = params?.month;
-  if (typeof month !== 'string') return { notFound: true };
+  if (typeof month !== 'string') return { notFound: true, revalidate: USED_CAR_REVALIDATE_SECONDS };
   const range = getUsedCarMonthRange(month);
-  if (!range) return { notFound: true };
+  if (!range) return { notFound: true, revalidate: USED_CAR_REVALIDATE_SECONDS };
 
   const [usedCars, months] = await Promise.all([getUsedCarsByMonth(range), getUsedCarMonths()]);
-  if (!usedCars.length) return { notFound: true };
+  if (!usedCars.length) return { notFound: true, revalidate: USED_CAR_REVALIDATE_SECONDS };
 
   return {
     props: {
@@ -36,5 +45,6 @@ export const getServerSideProps = (async ({ params }) => {
       month,
       months,
     },
+    revalidate: USED_CAR_REVALIDATE_SECONDS,
   };
-}) satisfies GetServerSideProps;
+};

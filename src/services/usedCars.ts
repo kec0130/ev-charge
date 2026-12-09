@@ -1,3 +1,4 @@
+import type { UsedCarPriceRow } from '@/utils/usedCarModels';
 import { supabase } from './supabase';
 
 const PAGE_SIZE = 500;
@@ -36,4 +37,22 @@ export function getUsedCarsByMonth({ start, end }: { start: string; end: string 
       .limit(PAGE_SIZE);
     return afterId === undefined ? query : query.gt('id', afterId);
   });
+}
+
+export async function listUsedCars(): Promise<UsedCarPriceRow[]> {
+  const rows = await readUsedCarRows((afterId) => {
+    const query = supabase
+      .from('used_car')
+      .select('id,created_at,name,min_price,max_price,image')
+      .order('id')
+      .limit(PAGE_SIZE);
+    return afterId === undefined ? query : query.gt('id', afterId);
+  });
+  return rows.map((row) => ({
+    created_at: row.created_at,
+    name: row.name,
+    min_price: row.min_price,
+    max_price: row.max_price,
+    image: row.image,
+  }));
 }
