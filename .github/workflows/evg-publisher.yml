@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "7 0 * * *"
     - cron: "7 12 * * *"
+    # Same publication slots; a missed start gets one backup attempt.
+    - cron: "22 0 * * *"
+    - cron: "22 12 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -66,8 +69,8 @@ jobs:
           fi
           [[ "$EVENT_NAME" == schedule ]]
           case "$EVENT_CRON" in
-            '7 0 * * *') export EV_HOUR=09 ;;
-            '7 12 * * *') export EV_HOUR=21 ;;
+            '7 0 * * *'|'22 0 * * *') export EV_HOUR=09 ;;
+            '7 12 * * *'|'22 12 * * *') export EV_HOUR=21 ;;
             *) echo 'Unexpected schedule'; exit 2 ;;
           esac
           export EV_DAY="$(TZ=Asia/Seoul date +%F)"
@@ -168,7 +171,7 @@ jobs:
           staged = subprocess.check_output(["git","-C",str(root),"diff","--cached","--name-status"],text=True)
           check(set(staged.splitlines()) == {"A\t"+p for p in raw}, "Unexpected staged change")
           PY
-          if (( verify_status == 10 || verify_status == 11 )); then exit 0; fi
+          if (( verify_status == 10 )); then exit 0; fi
           if (( verify_status != 0 )); then exit "$verify_status"; fi
           cd checkout
           git diff --cached --check
