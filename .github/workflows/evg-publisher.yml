@@ -55,6 +55,13 @@ jobs:
             test "$probe_code" = 200
             jq -e '.ready == true' probe.json >/dev/null
             echo 'Authenticated inbox check passed. No content writes attempted.'
+            slot_day="$(TZ=Asia/Seoul date +%F)"
+            for h in 09 21; do
+              slot_code="$(curl --silent --show-error --max-time 12 --header "Authorization: Bearer $jwt" \
+                --output slot_diag.json --write-out '%{http_code}' "$origin/v1/slot/$slot_day/$h")"
+              echo "Slot diagnostic $slot_day/$h: HTTP $slot_code $(jq -c '{error: (.error | strings | .[0:60]), keys: (if type == "object" then keys else [] end)}' slot_diag.json 2>/dev/null || true)"
+            done
+            rm -f slot_diag.json
             exit 0
           fi
           [[ "$EVENT_NAME" == schedule ]]
