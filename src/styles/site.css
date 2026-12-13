@@ -462,25 +462,37 @@ svg {
 }
 .pagination {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: clamp(3px, 1vw, 8px);
   margin-top: 26px;
 }
 .pagination button {
-  width: 38px;
-  height: 38px;
+  flex: 0 1 44px;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 50%;
+  border-radius: 999px;
+  background: white;
+  color: var(--forest);
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.pagination button:not(:disabled):hover {
+  border-color: var(--green);
+}
+.pagination button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
 }
 .pagination button[aria-current='page'] {
   background: var(--green);
   color: white;
   border-color: var(--green);
+  font-weight: 650;
 }
 .breadcrumb {
   display: flex;

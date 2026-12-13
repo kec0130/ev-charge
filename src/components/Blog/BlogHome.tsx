@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { PostSummary } from '@/types/blog';
 import { BLOG_CATEGORIES, BlogCategory, getPostCategory } from '@/utils/blog';
+import { getVisiblePageNumbers } from '@/utils/blog-pagination';
 import Icon from '../Common/Icon';
 import GuideSidebar from '../Common/GuideSidebar';
 import PostList from './PostList';
@@ -23,6 +24,7 @@ export default function BlogHome({ posts }: { posts: PostSummary[] }) {
     [posts, query, category],
   );
   const pages = Math.ceil(filtered.length / PAGE_SIZE);
+  const visiblePages = getVisiblePageNumbers(page, pages);
   const changePage = (value: number) => {
     setPage(value);
     document.getElementById('blog-results')?.scrollIntoView({ block: 'start' });
@@ -91,17 +93,27 @@ export default function BlogHome({ posts }: { posts: PostSummary[] }) {
           )}
           {pages > 1 && (
             <nav className='pagination' aria-label='게시글 페이지'>
-              {Array.from({ length: pages }, (_, i) => (
+              <button
+                type='button'
+                aria-label='이전 페이지'
+                disabled={page === 1}
+                onClick={() => changePage(page - 1)}
+              >
+                <Icon name='back' size={16} />
+              </button>
+              {visiblePages.map((value) => (
                 <button
-                  key={i}
-                  aria-label={`${i + 1}페이지`}
-                  aria-current={page === i + 1 ? 'page' : undefined}
-                  onClick={() => changePage(i + 1)}
+                  type='button'
+                  key={value}
+                  aria-label={`${value}페이지`}
+                  aria-current={page === value ? 'page' : undefined}
+                  onClick={() => changePage(value)}
                 >
-                  {i + 1}
+                  {value}
                 </button>
               ))}
               <button
+                type='button'
                 aria-label='다음 페이지'
                 disabled={page === pages}
                 onClick={() => changePage(page + 1)}
