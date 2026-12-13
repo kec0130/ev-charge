@@ -1,10 +1,10 @@
-import fs from 'fs';
-import RSS from 'rss';
-import { allPosts } from 'contentlayer/generated';
 
-export default async function generateRssFeed() {
+import RSS from 'rss';
+import type {PostSummary} from '@/types/blog';
+
+export default function renderRssFeed(input: PostSummary[]) {
   const baseURL = process.env.NEXT_PUBLIC_BASE_URL!;
-  const posts = [...allPosts].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const posts = [...input].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const latestPost = posts[0];
 
   const feedOptions = {
@@ -27,5 +27,5 @@ export default async function generateRssFeed() {
     });
   });
 
-  fs.writeFileSync('./public/rss.xml', feed.xml({ indent: true }));
+  return feed.xml({indent:true});
 }

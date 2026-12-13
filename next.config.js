@@ -15,6 +15,7 @@ const nextConfig = {
   },
   async rewrites() {
     return [
+      { source: '/rss.xml', destination: '/api/blog-rss' },
       {
         source: '/sitemap.xml',
         destination: '/api/sitemap',

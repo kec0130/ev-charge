@@ -1,13 +1,13 @@
-import { GetStaticProps, InferGetStaticPropsType } from 'next';
+import { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import { allPosts } from 'contentlayer/generated';
 import { PostSummary, toPostSummary } from '@/types/blog';
 
-import generateRssFeed from '@/utils/rss';
+import {publishedList,releaseHeaders} from '@/utils/editorial-release';
 import Metadata from '@/components/Common/Metadata';
 import BlogHome from '@/components/Blog/BlogHome';
 import ErrorPage from '@/components/Common/ErrorPage';
 
-const Blog = ({ posts }: InferGetStaticPropsType<typeof getStaticProps>) => {
+const Blog = ({ posts }: InferGetServerSidePropsType<typeof getServerSideProps>) => {
   if (posts.length === 0) {
     return <ErrorPage text='게시글 목록을 불러올 수 없습니다.' />;
   }
@@ -25,17 +25,17 @@ const Blog = ({ posts }: InferGetStaticPropsType<typeof getStaticProps>) => {
   );
 };
 
-export const getStaticProps: GetStaticProps<{ posts: PostSummary[] }> = async () => {
-  const posts = [...allPosts].sort((a, b) => b.created_at.localeCompare(a.created_at));
+export const getServerSideProps: GetServerSideProps<{ posts: PostSummary[] }> = async ({res}) => {
+  Object.entries(releaseHeaders).forEach(([k,v])=>res.setHeader(k,v));
+  const posts = (await publishedList(allPosts.map(toPostSummary))).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const introduction = posts.find((post) => post.slug === 'ev-charge-introduction');
   const orderedPosts = introduction
     ? [introduction, ...posts.filter((post) => post.slug !== introduction.slug)]
     : posts;
-  await generateRssFeed();
 
   return {
     props: {
-      posts: orderedPosts.map(toPostSummary),
+      posts: orderedPosts,
     },
   };
 };
