@@ -1,16 +1,24 @@
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import type { PostSummary } from '@/types/blog';
 import { BLOG_CATEGORIES, BlogCategory, getPostCategory } from '@/utils/blog';
-import { getVisiblePageNumbers } from '@/utils/blog-pagination';
+import { BLOG_PAGE_SIZE, blogPageURL, getVisiblePageNumbers } from '@/utils/blog-pagination';
 import Icon from '../Common/Icon';
 import GuideSidebar from '../Common/GuideSidebar';
 import PostList from './PostList';
 
-const PAGE_SIZE = 6;
-export default function BlogHome({ posts }: { posts: PostSummary[] }) {
+export default function BlogHome({
+  posts,
+  pageNumber,
+}: {
+  posts: PostSummary[];
+  pageNumber: number;
+}) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<BlogCategory>('전체');
-  const [page, setPage] = useState(1);
+  const [filterPage, setFilterPage] = useState(1);
+  const isFiltered = Boolean(query) || category !== '전체';
+  const page = isFiltered ? filterPage : pageNumber;
   const filtered = useMemo(
     () =>
       posts.filter(
@@ -19,15 +27,40 @@ export default function BlogHome({ posts }: { posts: PostSummary[] }) {
           (post.title + post.description)
             .toLowerCase()
             .replace(/\s/g, '')
-            .includes(query.toLowerCase().replace(/\s/g, '')),
+            .includes(query.toLowerCase().replace(/\s/g, ''))
       ),
-    [posts, query, category],
+    [posts, query, category]
   );
-  const pages = Math.ceil(filtered.length / PAGE_SIZE);
+  const pages = Math.ceil(filtered.length / BLOG_PAGE_SIZE);
   const visiblePages = getVisiblePageNumbers(page, pages);
   const changePage = (value: number) => {
-    setPage(value);
+    setFilterPage(value);
     document.getElementById('blog-results')?.scrollIntoView({ block: 'start' });
+  };
+  const pageLink = (value: number, label: string, children: React.ReactNode) => {
+    const disabled = value < 1 || value > pages;
+    const attrs = {
+      'aria-label': label,
+      'aria-current': page === value ? ('page' as const) : undefined,
+    };
+    if (disabled || isFiltered || value === page) {
+      return (
+        <button
+          key={label}
+          type='button'
+          {...attrs}
+          disabled={disabled}
+          onClick={() => changePage(value)}
+        >
+          {children}
+        </button>
+      );
+    }
+    return (
+      <Link key={label} href={blogPageURL(value)} {...attrs} prefetch={false}>
+        {children}
+      </Link>
+    );
   };
   return (
     <>
@@ -45,7 +78,7 @@ export default function BlogHome({ posts }: { posts: PostSummary[] }) {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
-              setPage(1);
+              setFilterPage(1);
             }}
           />
         </label>
@@ -58,7 +91,7 @@ export default function BlogHome({ posts }: { posts: PostSummary[] }) {
             aria-pressed={category === item}
             onClick={() => {
               setCategory(item);
-              setPage(1);
+              setFilterPage(1);
             }}
           >
             {item}
@@ -67,13 +100,13 @@ export default function BlogHome({ posts }: { posts: PostSummary[] }) {
       </div>
       <div className='content-columns'>
         <section id='blog-results' aria-label='게시글 목록' style={{ scrollMarginTop: 96 }}>
-          {(query || category !== '전체') && (
+          {isFiltered && (
             <p className='result-count' role='status'>
               {filtered.length}개의 글을 찾았습니다.
             </p>
           )}
           {filtered.length ? (
-            <PostList posts={filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)} />
+            <PostList posts={filtered.slice((page - 1) * BLOG_PAGE_SIZE, page * BLOG_PAGE_SIZE)} />
           ) : (
             <div className='empty-state'>
               <Icon name='search' size={30} />
@@ -84,7 +117,7 @@ export default function BlogHome({ posts }: { posts: PostSummary[] }) {
                 onClick={() => {
                   setQuery('');
                   setCategory('전체');
-                  setPage(1);
+                  setFilterPage(1);
                 }}
               >
                 전체 글 보기
@@ -93,33 +126,9 @@ export default function BlogHome({ posts }: { posts: PostSummary[] }) {
           )}
           {pages > 1 && (
             <nav className='pagination' aria-label='게시글 페이지'>
-              <button
-                type='button'
-                aria-label='이전 페이지'
-                disabled={page === 1}
-                onClick={() => changePage(page - 1)}
-              >
-                <Icon name='back' size={16} />
-              </button>
-              {visiblePages.map((value) => (
-                <button
-                  type='button'
-                  key={value}
-                  aria-label={`${value}페이지`}
-                  aria-current={page === value ? 'page' : undefined}
-                  onClick={() => changePage(value)}
-                >
-                  {value}
-                </button>
-              ))}
-              <button
-                type='button'
-                aria-label='다음 페이지'
-                disabled={page === pages}
-                onClick={() => changePage(page + 1)}
-              >
-                <Icon name='chevron' size={16} />
-              </button>
+              {pageLink(page - 1, '이전 페이지', <Icon name='back' size={16} />)}
+              {visiblePages.map((value) => pageLink(value, `${value}페이지`, value))}
+              {pageLink(page + 1, '다음 페이지', <Icon name='chevron' size={16} />)}
             </nav>
           )}
         </section>

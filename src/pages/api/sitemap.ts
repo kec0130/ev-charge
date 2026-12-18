@@ -1,20 +1,19 @@
-import {publishedList,releaseHeaders} from '@/utils/editorial-release';
-import {toPostSummary} from '@/types/blog';
+import { releaseHeaders } from '@/utils/editorial-release';
+import { blogIndex } from '@/utils/blog-publication';
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { allPosts } from 'contentlayer/generated';
 import { listUsedCars } from '@/services/usedCars';
 import { renderSitemapXml, usedCarSitemapEntries } from '@/utils/usedCarModels';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  Object.entries(releaseHeaders).forEach(([k,v])=>res.setHeader(k,v));
+  Object.entries(releaseHeaders).forEach(([k, v]) => res.setHeader(k, v));
   let usedCarEntries, posts;
   try {
     [usedCarEntries, posts] = await Promise.all([
       listUsedCars().then(usedCarSitemapEntries),
-      publishedList(allPosts.map(toPostSummary),true),
+      blogIndex(),
     ]);
   } catch {
-    res.setHeader('Retry-After','60');
+    res.setHeader('Retry-After', '60');
     return res.status(503).send('Sitemap temporarily unavailable');
   }
 
@@ -24,8 +23,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     renderSitemapXml(process.env.NEXT_PUBLIC_BASE_URL, [
       { loc: '' },
       { loc: '/blog' },
-      ...posts.map((post) => ({ loc: `/blog/${post.slug}`, lastmod: post.created_at })),
+      ...posts.map((post) => ({
+        loc: `/blog/${post.slug}`,
+        lastmod: post.modified_at ?? post.created_at,
+      })),
       ...usedCarEntries,
-    ]),
+    ])
   );
 }

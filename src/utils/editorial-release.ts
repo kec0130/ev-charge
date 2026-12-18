@@ -49,7 +49,13 @@ function summary(p:Summary): PostSummary {
   return {slug:p.slug,title:p.title,description:p.summary,image_url:publicationMediaPath(p.slug,'cover.jpg'),
     created_at:new Date(p.publishAt*1000).toISOString(),readingMinutes:p.minutes};
 }
-export class ReleaseStoreUnavailable extends Error {}
+export class ReleaseStoreUnavailable extends Error {
+  constructor() {
+    super('Editorial service unavailable');
+    // Preserve the instanceof check when compiling Error subclasses to ES5.
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
 async function read(path:string) {
   let response: Response;
   try {

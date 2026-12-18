@@ -1,22 +1,39 @@
-import { GetServerSideProps, InferGetServerSidePropsType } from 'next';
-import { publishedPost, releaseHeaders, ReleaseStoreUnavailable, type ScheduledPost } from '@/utils/editorial-release';
-import ScheduledPostDetail from '@/components/Blog/ScheduledPostDetail';
-import { allPosts, Post } from 'contentlayer/generated';
-import { PostSummary, toPostSummary } from '@/types/blog';
-
+import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
+import { allPosts } from 'contentlayer/generated';
+import { reviewedRelease } from '@/content/reviewed-releases';
+import { type PostSummary, toPostSummary } from '@/types/blog';
+import { relatedArticles } from '@/utils/blog-publication';
+import {
+  publishedPost,
+  releaseHeaders,
+  ReleaseStoreUnavailable,
+  type ScheduledPost,
+} from '@/utils/editorial-release';
+import Mdx from '@/components/Blog/Mdx';
 import PostDetail from '@/components/Blog/PostDetail';
+import ScheduledPostDetail from '@/components/Blog/ScheduledPostDetail';
 import Metadata from '@/components/Common/Metadata';
 
-const Post = (props: InferGetServerSidePropsType<typeof getServerSideProps>) => {
-  if (props.unavailable) return <section className="mdx-prose"><h1>글을 잠시 불러올 수 없습니다</h1><p>잠시 뒤 다시 확인해 주세요.</p></section>;
-  if (props.scheduled) {
-    const post=props.scheduled;
-    return <>
-      <Metadata title={post.title} description={post.description} keywords={post.keywords} url={'/blog/'+post.slug} image={post.image_url} />
-      <ScheduledPostDetail post={post}/>
-    </>;
+type LocalArticle = PostSummary & {
+  code: string;
+  keywords: string;
+  coverSize: { width: number; height: number };
+};
+type Props =
+  | { unavailable?: never; post: LocalArticle | ScheduledPost; relatedPosts: PostSummary[] }
+  | { unavailable: true; post?: never; relatedPosts?: never };
+
+export default function BlogPost(props: InferGetServerSidePropsType<typeof getServerSideProps>) {
+  if (props.unavailable) {
+    return (
+      <section className='mdx-prose'>
+        <h1>글을 잠시 불러올 수 없습니다</h1>
+        <p>잠시 뒤 다시 확인해 주세요.</p>
+      </section>
+    );
   }
-  const {post,relatedPosts}=props;
+
+  const { post, relatedPosts } = props;
   return (
     <>
       <Metadata
@@ -25,47 +42,38 @@ const Post = (props: InferGetServerSidePropsType<typeof getServerSideProps>) => 
         keywords={post.keywords}
         url={`/blog/${post.slug}`}
         image={post.image_url}
+        imageSize={'coverSize' in post ? post.coverSize : undefined}
+        article={post}
       />
-      <PostDetail post={post} relatedPosts={relatedPosts} />
+      <PostDetail key={post.slug} post={post} relatedPosts={relatedPosts}>
+        {'code' in post ? <Mdx code={post.code} /> : <ScheduledPostDetail post={post} />}
+      </PostDetail>
     </>
   );
-};
+}
 
-export default Post;
-
-type Props =
-  | {unavailable?:never; scheduled:ScheduledPost; post?:never; relatedPosts?:never}
-  | {unavailable?:never; scheduled?:never; post:Post; relatedPosts:PostSummary[]}
-  | {unavailable:true; scheduled?:never; post?:never; relatedPosts?:never};
-export const getServerSideProps: GetServerSideProps<Props> = async ({params,res}) => {
-  Object.entries(releaseHeaders).forEach(([k,v])=>res.setHeader(k,v));
-  const post = allPosts.find((entry) => entry.slug === params?.slug);
-  if (!post) {
-    try {
-      const scheduled=await publishedPost(params?.slug);
-      return scheduled ? {props:{scheduled}} : {notFound:true};
-    } catch (error) {
-      if (!(error instanceof ReleaseStoreUnavailable)) throw error;
-      res.statusCode=503;
-      res.setHeader('Retry-After','60');
-      return {props:{unavailable:true}};
-    }
+export const getServerSideProps: GetServerSideProps<Props> = async ({ params, res }) => {
+  Object.entries(releaseHeaders).forEach(([k, v]) => res.setHeader(k, v));
+  const local = allPosts.find((entry) => entry.slug === params?.slug);
+  if (local) {
+    const post: LocalArticle = {
+      ...toPostSummary(local),
+      keywords: local.keywords,
+      code: local.body.code,
+      coverSize: local.cover_size,
+    };
+    return { props: { post, relatedPosts: relatedArticles(local) } };
   }
 
-  const keywords = post.keywords.split(',').map((keyword) => keyword.trim()).filter(Boolean);
-  const relevance = (candidate: Post) => candidate.keywords.split(',')
-    .filter((keyword) => keywords.includes(keyword.trim())).length;
-
-  const relatedPosts = allPosts
-    .filter((post) => post.slug !== params?.slug)
-    .sort((a, b) => relevance(b) - relevance(a) || b.created_at.localeCompare(a.created_at))
-    .slice(0, 3)
-    .map(toPostSummary);
-
-  return {
-    props: {
-      post,
-      relatedPosts,
-    },
-  };
+  try {
+    const published = await publishedPost(params?.slug);
+    if (!published) return { notFound: true };
+    const post = reviewedRelease(published);
+    return { props: { post, relatedPosts: relatedArticles(post) } };
+  } catch (error) {
+    if (!(error instanceof ReleaseStoreUnavailable)) throw error;
+    res.statusCode = 503;
+    res.setHeader('Retry-After', '60');
+    return { props: { unavailable: true } };
+  }
 };

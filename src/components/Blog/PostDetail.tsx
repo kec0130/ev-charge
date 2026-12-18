@@ -1,25 +1,25 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { Post } from 'contentlayer/generated';
 import type { PostSummary } from '@/types/blog';
 import { formatPostDate, getPostCategory } from '@/utils/blog';
 import Icon from '../Common/Icon';
 import { MapGuideCard } from '../Common/GuideSidebar';
 import BlogInarticleAds from '../Common/AdSense/BlogInarticleAds';
-import Mdx from './Mdx';
 
 export default function PostDetail({
   post,
   relatedPosts,
+  children,
 }: {
-  post: Post;
+  post: PostSummary;
   relatedPosts: PostSummary[];
+  children: ReactNode;
 }) {
   const [headings, setHeadings] = useState<{ id: string; text: string }[]>([]);
   const [active, setActive] = useState('');
   useEffect(() => {
     const nodes = Array.from(
-      document.querySelectorAll<HTMLElement>('.mdx-prose h2[id], .mdx-prose h3[id]'),
+      document.querySelectorAll<HTMLElement>('.mdx-prose h2[id], .mdx-prose h3[id]')
     ).filter((node) => !['목차', 'intro'].includes(node.id));
     setHeadings(nodes.map((node) => ({ id: node.id, text: node.textContent || '' })));
     setActive(nodes[0]?.id || '');
@@ -28,7 +28,7 @@ export default function PostDetail({
         const visible = entries.filter((entry) => entry.isIntersecting);
         if (visible.length) setActive(visible[0].target.id);
       },
-      { rootMargin: '-90px 0px -65% 0px' },
+      { rootMargin: '-90px 0px -65% 0px' }
     );
     nodes.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
@@ -49,28 +49,43 @@ export default function PostDetail({
       ))}
     </ol>
   );
-  const minutes = Math.max(1, Math.ceil(post.body.raw.replace(/<[^>]*>/g, '').length / 650));
   return (
     <div className='article-layout'>
-      <div>
+      <article aria-labelledby='article-title'>
         <nav className='breadcrumb' aria-label='현재 위치'>
+          <Link href='/'>전기차G</Link>
+          <span aria-hidden='true'>/</span>
           <Link href='/blog'>블로그</Link>
-          <span>/</span>
-          <span>{getPostCategory(post)}</span>
         </nav>
         <div className='post-tags'>
           <span className='tag'>{getPostCategory(post)}</span>
         </div>
-        <h1 className='article-title'>{post.title}</h1>
+        <h1 className='article-title' id='article-title'>
+          {post.title}
+        </h1>
         <p className='article-meta'>
-          작성 <time dateTime={post.created_at}>{formatPostDate(post.created_at)}</time> · {minutes}
-          분 읽기
+          {post.slug === 'ev-charge-introduction' ? (
+            <span>전기차G</span>
+          ) : (
+            <Link href='/blog/ev-charge-introduction' rel='author'>
+              전기차G
+            </Link>
+          )}
+          <span>
+            발행 <time dateTime={post.created_at}>{formatPostDate(post.created_at)}</time>
+          </span>
+          {post.modified_at && (
+            <span>
+              수정 <time dateTime={post.modified_at}>{formatPostDate(post.modified_at)}</time>
+            </span>
+          )}
+          <span>{post.readingMinutes}분 읽기</span>
         </p>
         <p className='article-notice'>
-          작성 시점의 정보입니다. 가격·지원 제도·이용 조건은 현재와 다를 수 있습니다.
+          가격·지원 제도와 차량 사양은 글에 표시된 시점과 연식을 기준으로 합니다.
         </p>
         <section className='article-summary'>
-          <h2>이 글에서 알아볼 내용</h2>
+          <h2>핵심 요약</h2>
           <p>{post.description}</p>
         </section>
         <BlogInarticleAds key={`${post.slug}-top`} placement='top' />
@@ -80,7 +95,7 @@ export default function PostDetail({
             {toc}
           </details>
         )}
-        <Mdx key={post.slug} code={post.body.code} />
+        {children}
         <div className='article-mobile-guide'>
           <MapGuideCard />
         </div>
@@ -89,25 +104,27 @@ export default function PostDetail({
           <Icon name='back' size={17} />
           블로그 목록으로
         </Link>
-      </div>
+      </article>
       <aside className='article-sidebar'>
         {headings.length > 0 && (
-          <section className='aside-card'>
-            <h2>이 글에서 알아볼 내용</h2>
+          <section className='aside-card article-toc'>
+            <h2>목차</h2>
             {toc}
           </section>
         )}
         <MapGuideCard />
-        <section className='aside-card related-links'>
-          <h2>함께 읽으면 좋은 글</h2>
-          {relatedPosts.map((related) => (
-            <Link key={related.slug} href={`/blog/${related.slug}`}>
-              <Icon name='document' size={17} />
-              {related.title}
-              <Icon name='chevron' size={14} />
-            </Link>
-          ))}
-        </section>
+        {relatedPosts.length > 0 && (
+          <section className='aside-card related-links'>
+            <h2>함께 읽으면 좋은 글</h2>
+            {relatedPosts.map((related) => (
+              <Link key={related.slug} href={`/blog/${related.slug}`}>
+                <Icon name='document' size={17} />
+                {related.title}
+                <Icon name='chevron' size={14} />
+              </Link>
+            ))}
+          </section>
+        )}
       </aside>
     </div>
   );

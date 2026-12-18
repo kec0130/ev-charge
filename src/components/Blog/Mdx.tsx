@@ -40,8 +40,8 @@ const mdxGlobals = {};
 export default function Mdx({ code }: { code: string }) {
   const Component = useMDXComponent(code, mdxGlobals);
   return (
-    <article className='mdx-prose'>
+    <div className='mdx-prose'>
       <Component components={components} />
-    </article>
+    </div>
   );
 }
