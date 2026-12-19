@@ -1,6 +1,6 @@
 import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import { allPosts } from 'contentlayer/generated';
-import { reviewedRelease } from '@/content/reviewed-releases';
+import { reviewedArticle } from '@/utils/reviewed-article';
 import { type PostSummary, toPostSummary } from '@/types/blog';
 import { relatedArticles } from '@/utils/blog-publication';
 import {
@@ -68,7 +68,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({ params, re
   try {
     const published = await publishedPost(params?.slug);
     if (!published) return { notFound: true };
-    const post = reviewedRelease(published);
+    const post = reviewedArticle(published);
     return { props: { post, relatedPosts: relatedArticles(post) } };
   } catch (error) {
     if (!(error instanceof ReleaseStoreUnavailable)) throw error;
